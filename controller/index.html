@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ScreenLink</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #121212;
+            color: white;
+            min-height: 100vh;
+            padding: 30px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #aaaaaa;
+        }
+
+        .conexao {
+            max-width: 700px;
+            margin: 0 auto 25px;
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            font-size: 15px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            background-color: #2878e5;
+            color: white;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background-color: #1c61bd;
+        }
+
+        .status {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #aaaaaa;
+        }
+
+        .tela {
+            max-width: 1100px;
+            margin: auto;
+            background-color: #202020;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .tela img {
+            max-width: 100%;
+            height: auto;
+            display: none;
+            margin: auto;
+        }
+
+        .mensagem {
+            color: #aaaaaa;
+            padding: 60px 10px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .conexao {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>ScreenLink</h1>
+        <p>Compartilhamento de tela entre computadores</p>
+    </header>
+
+    <main>
+        <div class="conexao">
+            <input
+                type="text"
+                id="ip"
+                placeholder="Digite o IP VPN do outro computador"
+            >
+
+            <button onclick="conectar()">Conectar</button>
+            <button onclick="desconectar()">Desconectar</button>
+        </div>
+
+        <div class="status" id="status">
+            Nenhuma conexão ativa.
+        </div>
+
+        <div class="tela">
+            <p class="mensagem" id="mensagem">
+                Digite o IP do computador que deseja visualizar.
+            </p>
+
+            <img id="imagem" alt="Tela compartilhada">
+        </div>
+    </main>
+
+    <script>
+        const campoIp = document.getElementById("ip");
+        const imagem = document.getElementById("imagem");
+        const status = document.getElementById("status");
+        const mensagem = document.getElementById("mensagem");
+
+        let intervalo = null;
+        let endereco = "";
+
+        function conectar() {
+            const ip = campoIp.value.trim();
+
+            if (!ip) {
+                status.textContent = "Informe o IP do computador.";
+                return;
+            }
+
+            endereco = `http://${ip}:5000/api/tela`;
+
+            desconectar();
+
+            endereco = `http://${ip}:5000/api/tela`;
+
+            mensagem.style.display = "none";
+            imagem.style.display = "block";
+
+            status.textContent = "Conectando...";
+
+            atualizarTela();
+
+            intervalo = setInterval(atualizarTela, 500);
+        }
+
+        function atualizarTela() {
+            imagem.src = `${endereco}?t=${Date.now()}`;
+        }
+
+        function desconectar() {
+            if (intervalo) {
+                clearInterval(intervalo);
+                intervalo = null;
+            }
+
+            imagem.src = "";
+            imagem.style.display = "none";
+
+            mensagem.style.display = "block";
+            mensagem.textContent = "Digite o IP do computador que deseja visualizar.";
+
+            status.textContent = "Nenhuma conexão ativa.";
+        }
+
+        imagem.onload = function() {
+            status.textContent = "Conectado — recebendo compartilhamento.";
+        };
+
+        imagem.onerror = function() {
+            status.textContent = "Não foi possível receber a tela. Verifique o IP e a conexão.";
+        };
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Padroniza finais de linha
+* text=auto
+
+# Arquivos Python
+*.py text eol=lf
+
+# Arquivos HTML, CSS e JavaScript
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+
+# Arquivos de configuração
+*.txt text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+
+# Scripts do Windows
+*.bat text eol=crlf
+*.cmd text eol=crlf
