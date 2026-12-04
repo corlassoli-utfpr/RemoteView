@@ -2,15 +2,18 @@ const campoIp = document.getElementById("ip");
 const imagem = document.getElementById("imagem");
 const status = document.getElementById("status");
 const mensagem = document.getElementById("mensagem");
+const monitorSelect = document.getElementById("monitor");
 
 const btnConectar = document.getElementById("btnConectar");
 const btnDesconectar = document.getElementById("btnDesconectar");
 
 let temporizador = null;
+let servidor = "";
 let endereco = "";
+let tentativaConexao = 0;
 
-// Inicia a conexão com o computador informado
-function conectar() {
+// Busca os monitores disponíveis no computador informado
+async function conectar() {
     const ip = campoIp.value.trim();
 
     if (!ip) {
@@ -21,15 +24,84 @@ function conectar() {
     // Encerra uma conexão anterior
     desconectar();
 
-    // Define o endereço da tela do outro computador
-    endereco = `http://${ip}:5000/api/tela`;
+    const tentativaAtual = ++tentativaConexao;
 
-    mensagem.style.display = "none";
-    imagem.style.display = "block";
+    // Define o endereço do servidor remoto
+    servidor = `http://${ip}:5000`;
 
-    status.textContent = "Conectando...";
+    status.textContent = "Buscando monitores disponíveis...";
 
-    // Solicita a primeira captura
+    try {
+        // Solicita a lista de monitores ao computador remoto
+        const resposta = await fetch(`${servidor}/api/monitores`);
+
+        if (!resposta.ok) {
+            throw new Error("Não foi possível consultar os monitores.");
+        }
+
+        const monitores = await resposta.json();
+
+        // Verifica se a conexão ainda é a mesma
+        if (tentativaAtual !== tentativaConexao) {
+            return;
+        }
+
+        if (monitores.length === 0) {
+            throw new Error("Nenhum monitor foi encontrado.");
+        }
+
+        // Limpa as opções anteriores
+        monitorSelect.innerHTML = "";
+
+        // Adiciona os monitores disponíveis à lista
+        monitores.forEach(function(monitor) {
+            const opcao = document.createElement("option");
+
+            opcao.value = monitor.id;
+            opcao.textContent =
+                `Monitor ${monitor.id} - ${monitor.largura}x${monitor.altura}`;
+
+            monitorSelect.appendChild(opcao);
+        });
+
+        // Exibe a lista de monitores
+        monitorSelect.hidden = false;
+
+        mensagem.style.display = "none";
+        imagem.style.display = "block";
+
+        // Seleciona automaticamente o primeiro monitor
+        monitorSelect.value = monitores[0].id;
+        selecionarMonitor();
+
+    } catch (erro) {
+        if (tentativaAtual !== tentativaConexao) {
+            return;
+        }
+
+        status.textContent = erro.message;
+        mensagem.style.display = "block";
+        mensagem.textContent = "Não foi possível estabelecer a conexão.";
+    }
+}
+
+// Seleciona o monitor que será visualizado
+function selecionarMonitor() {
+    if (!servidor || !monitorSelect.value) {
+        return;
+    }
+
+    // Cancela uma atualização agendada anteriormente
+    if (temporizador !== null) {
+        clearTimeout(temporizador);
+        temporizador = null;
+    }
+
+    // Define o endereço do monitor selecionado
+    endereco = `${servidor}/api/tela/${monitorSelect.value}`;
+
+    status.textContent = "Conectando ao monitor...";
+
     atualizarTela();
 }
 
@@ -54,18 +126,25 @@ function agendarAtualizacao(tempo) {
 
 // Encerra a conexão
 function desconectar() {
+    // Invalida consultas que ainda estejam em andamento
+    tentativaConexao++;
+
     // Cancela a próxima atualização agendada
     if (temporizador !== null) {
         clearTimeout(temporizador);
         temporizador = null;
     }
 
-    // Limpa o endereço da conexão
+    servidor = "";
     endereco = "";
 
     // Esconde a imagem
     imagem.removeAttribute("src");
     imagem.style.display = "none";
+
+    // Esconde e limpa a lista de monitores
+    monitorSelect.hidden = true;
+    monitorSelect.innerHTML = "";
 
     // Exibe a mensagem inicial
     mensagem.style.display = "block";
@@ -101,3 +180,6 @@ imagem.onerror = function() {
 // Associa os botões às funções
 btnConectar.addEventListener("click", conectar);
 btnDesconectar.addEventListener("click", desconectar);
+
+// Permite trocar de monitor durante a conexão
+monitorSelect.addEventListener("change", selecionarMonitor);

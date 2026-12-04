@@ -9,7 +9,10 @@ def listar_monitores():
     # Solicita ao Model a lista de monitores
     monitores = captura.listar_monitores()
 
-    return jsonify(monitores)
+    resposta = jsonify(monitores)
+    resposta.headers["Access-Control-Allow-Origin"] = "*"
+
+    return resposta
 
 
 @tela_bp.route("/api/tela", defaults={"monitor_id": 1})
