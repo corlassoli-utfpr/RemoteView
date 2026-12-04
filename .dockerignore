@@ -1,0 +1,24 @@
+# Controle de versão
+.git
+.gitignore
+
+# Variáveis de ambiente
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Dependências do frontend
+node_modules/
+dist/
+
+# Arquivos de configuração de editores
+.vscode/
+.idea/
+
+# Logs
+*.log
