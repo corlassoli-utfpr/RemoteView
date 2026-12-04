@@ -6,7 +6,7 @@ const mensagem = document.getElementById("mensagem");
 const btnConectar = document.getElementById("btnConectar");
 const btnDesconectar = document.getElementById("btnDesconectar");
 
-let intervalo = null;
+let temporizador = null;
 let endereco = "";
 
 // Inicia a conexão com o computador informado
@@ -31,9 +31,6 @@ function conectar() {
 
     // Solicita a primeira captura
     atualizarTela();
-
-    // Atualiza a imagem a cada 500 milissegundos
-    intervalo = setInterval(atualizarTela, 500);
 }
 
 // Solicita uma nova captura de tela
@@ -46,12 +43,21 @@ function atualizarTela() {
     imagem.src = `${endereco}?t=${Date.now()}`;
 }
 
+// Agenda a próxima atualização
+function agendarAtualizacao(tempo) {
+    if (!endereco) {
+        return;
+    }
+
+    temporizador = setTimeout(atualizarTela, tempo);
+}
+
 // Encerra a conexão
 function desconectar() {
-    // Interrompe as atualizações automáticas
-    if (intervalo !== null) {
-        clearInterval(intervalo);
-        intervalo = null;
+    // Cancela a próxima atualização agendada
+    if (temporizador !== null) {
+        clearTimeout(temporizador);
+        temporizador = null;
     }
 
     // Limpa o endereço da conexão
@@ -75,6 +81,9 @@ imagem.onload = function() {
     }
 
     status.textContent = "Conectado — recebendo compartilhamento.";
+
+    // Aguarda 500 ms antes de solicitar outra captura
+    agendarAtualizacao(500);
 };
 
 // Executado quando ocorre uma falha ao carregar a imagem
@@ -84,6 +93,9 @@ imagem.onerror = function() {
     }
 
     status.textContent = "Não foi possível receber a tela. Verifique o IP e a conexão.";
+
+    // Aguarda 1,5 segundo antes de tentar novamente
+    agendarAtualizacao(1500);
 };
 
 // Associa os botões às funções
