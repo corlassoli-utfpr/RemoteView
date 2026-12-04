@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, render_template
 from controllers.telaCtrl import tela_bp
 
 app = Flask(
@@ -13,5 +13,4 @@ app.register_blueprint(tela_bp)
 
 @app.route("/")
 def index():
-    from flask import render_template
     return render_template("index.html")
