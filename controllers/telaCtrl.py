@@ -1,13 +1,25 @@
-from flask import Blueprint, Response
+from flask import Blueprint, Response, jsonify
 from models import captura
 
 tela_bp = Blueprint("tela", __name__)
 
 
-@tela_bp.route("/api/tela")
-def compartilhar_tela():
-    # Solicita a captura ao Model
-    imagem = captura.capturar_tela()
+@tela_bp.route("/api/monitores")
+def listar_monitores():
+    # Solicita ao Model a lista de monitores
+    monitores = captura.listar_monitores()
+
+    return jsonify(monitores)
+
+
+@tela_bp.route("/api/tela", defaults={"monitor_id": 1})
+@tela_bp.route("/api/tela/<int:monitor_id>")
+def compartilhar_tela(monitor_id):
+    # Solicita a captura do monitor selecionado
+    try:
+        imagem = captura.capturar_tela(monitor_id)
+    except ValueError:
+        return jsonify({"erro": "Monitor inválido."}), 404
 
     # Retorna a imagem para quem está conectado
     resposta = Response(
