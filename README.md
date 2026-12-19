@@ -2,20 +2,18 @@
 
 Projeto de compartilhamento de tela em tempo real, desenvolvido como aplicação web.
 
-> **Branch `refactor/frontend-vite`:** esta linha de desenvolvimento segue o modelo cliente-servidor. Um computador hospeda uma instância do RemoteView e os demais participantes acessam pelo navegador, utilizando o endereço IP do servidor. Os participantes não precisam instalar o projeto.
+> **Branch `refactor/frontend-vite`:** esta linha segue o modelo cliente-servidor. Um computador hospeda uma instância do RemoteView e os demais participantes acessam pelo navegador, utilizando o IP do servidor. Os participantes não precisam instalar o projeto.
 
 ## Propostas de arquitetura
-
-O repositório mantém duas propostas distintas:
 
 | Branch | Arquitetura | Funcionamento pretendido |
 |---|---|---|
 | `refactor/frontend-vite` | Cliente-servidor | Um computador executa o servidor; os demais acessam pelo navegador através da rede. |
-| `master` | Distribuída | Cada usuário executa sua própria aplicação e as conexões são estabelecidas entre os participantes, sem um servidor central permanente. |
+| `master` | Distribuída | Cada usuário executa sua própria aplicação e estabelece conexões com outros participantes, sem um servidor central permanente. |
 
-As implementações devem evoluir independentemente. Este README descreve o estado da branch `refactor/frontend-vite`.
+As implementações devem evoluir independentemente. Este README descreve a branch `refactor/frontend-vite`.
 
-## Arquitetura desta branch
+## Arquitetura
 
 - **Frontend:** JavaScript e Vite.
 - **Backend:** Python e Flask.
@@ -24,51 +22,66 @@ As implementações devem evoluir independentemente. Este README descreve o esta
 - **Transmissão planejada:** WebRTC.
 - **Sinalização planejada:** Socket.IO.
 
-O computador que hospeda a instância será responsável pelo backend e pelo banco de dados. Os participantes utilizarão um navegador para acessar a interface e participar das sessões.
+## Acesso e autenticação
 
-A comunicação WebRTC será inicialmente P2P, adequada para grupos pequenos. Uma solução SFU poderá ser avaliada caso o projeto passe a exigir grupos maiores.
+O sistema não terá cadastro de participantes.
+
+- A instância possui um administrador, criado localmente pelo responsável pelo servidor.
+- O administrador autentica-se para gerenciar as sessões.
+- Para entrar, cada participante informa o token de convite compartilhado e um nome de identificação.
+- O token identifica o convite, mas não aprova automaticamente a entrada.
+- Cada solicitação é avaliada individualmente pelo administrador.
+- Não haverá criação de conta, senha ou perfil permanente para participantes.
+
+O primeiro administrador é criado pelo comando local `python create_admin.py`. Não existe rota pública para cadastrar administradores ou participantes.
 
 ## Estado atual
 
 Esta branch ainda está em desenvolvimento. Atualmente, já possui:
 
 - Separação inicial entre frontend e backend.
-- Frontend com Vite e uma demonstração local de captura de tela usando `getDisplayMedia()`.
+- Frontend com Vite e demonstração local de captura de tela usando `getDisplayMedia()`.
 - Backend Flask iniciado em `0.0.0.0:5000`.
-- Rotas experimentais para listar monitores e obter uma captura JPEG do computador servidor.
+- Rotas experimentais para listar monitores e obter captura JPEG do computador servidor.
 - Configuração do MySQL 8.4 pelo Docker Compose.
-- Módulo de conexão com MySQL e script de teste.
-- Esquema inicial do banco para administradores, sessões, convites e participantes.
+- Módulo de conexão com MySQL e esquema inicial do banco.
 - Script para inicializar as tabelas.
+- Criação local do administrador e endpoints básicos de login, logout e consulta de autenticação.
 
-**Ainda não existe transmissão de tela entre participantes.** A demonstração do frontend mostra a captura no próprio navegador, enquanto as rotas JPEG do backend são um protótipo separado. Autenticação, gerenciamento de sessões, convites, aprovação de participantes, Socket.IO e WebRTC ainda precisam ser implementados.
+**Ainda não existe transmissão de tela entre participantes.** A demonstração do frontend mostra a captura no próprio navegador, enquanto as rotas JPEG do backend são um protótipo separado. O gerenciamento de sessões, geração e validação de tokens, solicitações de entrada, aprovação de participantes, Socket.IO e WebRTC ainda precisam ser implementados.
 
-Consulte [docs/status.md](docs/status.md) para acompanhar as decisões, o estado detalhado e as próximas etapas.
+Consulte [docs/status.md](docs/status.md) para acompanhar as decisões e o andamento.
 
 ## Requisitos
 
 - Python 3.10 ou superior.
 - Node.js e npm compatíveis com a versão do Vite utilizada.
 - Docker Desktop ou Docker Engine com Docker Compose.
-- Navegador com suporte à captura de tela, para testar a demonstração do frontend.
+- Navegador com suporte à captura de tela.
 
 ## Configuração do ambiente
 
-Os comandos abaixo consideram a execução local do backend e do frontend, com apenas o MySQL em Docker.
+Os comandos consideram o backend e o frontend executados localmente, com o MySQL em Docker.
 
-### 1. Configurar as variáveis de ambiente
+### 1. Configurar variáveis de ambiente
 
-Na raiz do repositório, copie o arquivo de exemplo:
+Na raiz do repositório:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edite o arquivo `.env` com as credenciais locais do MySQL. Não compartilhe nem versione esse arquivo.
+Edite o arquivo `.env` com as credenciais locais do MySQL. Gere uma chave para as sessões Flask:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Copie o resultado para `SECRET_KEY` no arquivo `.env`. Não compartilhe nem versione esse arquivo. Mantenha `COOKIE_SECURE=false` apenas no ambiente local HTTP; em produção com HTTPS, configure `COOKIE_SECURE=true`.
 
 ### 2. Iniciar o banco de dados
 
-Na raiz do repositório:
+Na raiz:
 
 ```powershell
 docker compose up -d
@@ -85,18 +98,17 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Se a política de execução do PowerShell impedir a ativação do ambiente virtual, consulte a documentação do Python ou execute o interpretador diretamente pelo caminho do ambiente.
+### 4. Inicializar o banco e criar o administrador
 
-### 4. Inicializar o banco
-
-Ainda dentro da pasta `backend`:
+Ainda na pasta `backend`:
 
 ```powershell
 python init_db.py
 python test_db.py
+python create_admin.py
 ```
 
-O primeiro comando cria as tabelas definidas em `database/schema.sql`. O segundo verifica a conexão com o MySQL.
+O comando de criação solicita usuário e senha pelo terminal. A senha não é exibida nem armazenada em texto puro. Ele cria somente o primeiro administrador e não oferece cadastro pela aplicação.
 
 ### 5. Iniciar o backend
 
@@ -104,11 +116,11 @@ O primeiro comando cria as tabelas definidas em `database/schema.sql`. O segundo
 python main.py
 ```
 
-O servidor Flask será iniciado na porta `5000`, escutando em todas as interfaces de rede.
+O Flask inicia na porta `5000`, escutando em todas as interfaces de rede.
 
 ### 6. Iniciar o frontend
 
-Em outro terminal, na raiz do repositório:
+Em outro terminal:
 
 ```powershell
 cd frontend
@@ -116,53 +128,46 @@ npm install
 npm run dev
 ```
 
-O Vite inicia o frontend em modo de desenvolvimento. Para acessá-lo a partir de outro computador na rede durante o desenvolvimento, será necessário iniciar o Vite expondo sua interface de rede (por exemplo, com `npm run dev -- --host 0.0.0.0`) e configurar o acesso ao endereço do computador servidor.
+O Vite inicia em modo de desenvolvimento. O proxy atual encaminha chamadas `/api` para `http://localhost:5000`. O acesso integrado por um único endereço IP ainda será preparado.
 
-> **Atenção:** essa configuração é apenas para desenvolvimento. O projeto ainda não possui uma implantação integrada que sirva o frontend e o backend por um único endereço. O proxy atual do Vite encaminha chamadas `/api` para o Flask local.
+## Endpoints de autenticação administrativa
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| POST | `/api/admin/login` | Autenticar o administrador. |
+| POST | `/api/admin/logout` | Encerrar a sessão administrativa. |
+| GET | `/api/admin/status` | Consultar o estado da autenticação. |
+
+A autenticação utiliza sessão assinada pelo Flask e cookie HTTP-only. As rotas administrativas futuras deverão utilizar o decorador `administrador_necessario`.
 
 ## Acesso pela rede e implantação
 
-O backend já escuta em `0.0.0.0:5000`, mas isso, isoladamente, não significa que a aplicação completa esteja pronta para uso por outros computadores.
+O backend já escuta em `0.0.0.0:5000`, mas a aplicação completa ainda não está pronta para acesso remoto. Será necessário integrar a entrega do frontend, configurar as URLs da API e sinalização, implementar as funcionalidades de sessão e WebRTC, configurar firewall e utilizar HTTPS.
 
-Antes de disponibilizar o sistema na rede, ainda será necessário:
+A captura de tela do navegador (`getDisplayMedia()`) exige contexto seguro, normalmente HTTPS ou localhost. Acesso remoto por HTTP usando o IP não deve ser considerado suficiente.
 
-1. Integrar a entrega do frontend com o backend ou definir uma hospedagem acessível na rede.
-2. Configurar corretamente as URLs da API e a sinalização.
-3. Implementar autenticação e autorização.
-4. Implementar a transmissão WebRTC entre participantes.
-5. Configurar firewall e regras de rede.
-6. Utilizar HTTPS em um ambiente de implantação.
-
-A API de captura de tela utiliza o backend e pode ser consultada, por exemplo, em `http://IP-DO-SERVIDOR:5000/api/monitores`, desde que o firewall permita a conexão. Isso é uma rota experimental, não o compartilhamento WebRTC entre participantes.
-
-A API de captura de tela do navegador (`getDisplayMedia()`) exige um contexto seguro: normalmente HTTPS ou localhost. Portanto, o acesso remoto por HTTP em um IP da rede não deve ser considerado suficiente para essa funcionalidade.
-
-## Estrutura do repositório
+## Estrutura relevante
 
 ```text
 RemoteView/
 ├── backend/
 │   ├── agent/
 │   ├── controllers/
+│   │   ├── authCtrl.py
+│   │   └── telaCtrl.py
 │   ├── database/
-│   │   ├── db.py
-│   │   └── schema.sql
-│   ├── models/
+│   ├── services/
+│   │   └── authService.py
+│   ├── create_admin.py
 │   ├── init_db.py
-│   ├── main.py
-│   ├── requirements.txt
-│   └── test_db.py
+│   └── main.py
 ├── docs/
 │   └── status.md
 ├── frontend/
-│   ├── src/
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
 ├── .env.example
 └── docker-compose.yml
 ```
 
-## Contribuição e desenvolvimento
+## Desenvolvimento
 
-As decisões de arquitetura e o andamento desta linha de desenvolvimento devem ser registrados em [docs/status.md](docs/status.md). Alterações nesta branch devem preservar a proposta de uma instância hospedada em uma única máquina, acessível aos participantes pela rede.
+As decisões e o estado da implementação devem ser registrados em [docs/status.md](docs/status.md). Alterações nesta branch devem preservar a proposta de uma instância hospedada em uma única máquina, acessível aos participantes pela rede.

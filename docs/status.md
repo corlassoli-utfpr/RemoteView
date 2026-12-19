@@ -4,48 +4,48 @@
 **Repositório:** [corlassoli-utfpr/RemoteView](https://github.com/corlassoli-utfpr/RemoteView)  
 **Branch:** `refactor/frontend-vite`
 
-## 1. Objetivo desta branch
+## 1. Objetivo
 
-Esta branch implementa a proposta cliente-servidor do RemoteView: um computador executa uma instância do sistema e atua como servidor. Os demais usuários acessam essa instância pelo navegador, utilizando o IP do computador servidor e não precisam instalar o projeto.
+Esta branch segue a proposta cliente-servidor: um computador hospeda uma instância do RemoteView e os demais participantes acessam pelo navegador, utilizando o IP do servidor. Os participantes não precisam instalar o projeto.
 
-O computador servidor será responsável pelo backend, pelo banco de dados e pelo gerenciamento das sessões. A transmissão de tela entre os participantes será feita futuramente com WebRTC.
+A branch `master` mantém uma proposta diferente, distribuída, na qual cada usuário executa sua própria aplicação e as conexões são estabelecidas entre participantes, sem um servidor central permanente. As implementações devem evoluir independentemente.
 
-## 2. Separação das propostas do repositório
-
-O repositório mantém duas linhas de desenvolvimento com objetivos diferentes:
-
-| Branch | Proposta | Modelo |
-|---|---|---|
-| `refactor/frontend-vite` | Uma máquina hospeda a instância; participantes acessam pelo navegador usando o IP do servidor. | Cliente-servidor |
-| `master` | Cada usuário executa sua própria aplicação e estabelece conexões com outros participantes, sem um servidor central permanente. | Distribuída |
-
-As duas propostas devem permanecer independentes. As decisões e implementações desta documentação referem-se exclusivamente à branch `refactor/frontend-vite`.
-
-A ausência de um servidor central na proposta distribuída não elimina necessariamente a necessidade de mecanismos auxiliares de descoberta, sinalização ou travessia de NAT. Esses aspectos deverão ser avaliados na linha correspondente.
-
-## 3. Arquitetura planejada
+## 2. Arquitetura
 
 - **Frontend:** JavaScript com Vite.
 - **Backend:** Python com Flask.
 - **Persistência:** MySQL.
 - **Ambiente do banco:** Docker Compose.
-- **Comunicação em tempo real:** Socket.IO para sinalização.
-- **Transmissão de tela:** WebRTC, inicialmente P2P para grupos pequenos.
-- **Acesso dos participantes:** navegador, através do endereço de rede do computador servidor.
+- **Sinalização planejada:** Socket.IO.
+- **Transmissão planejada:** WebRTC, inicialmente P2P para grupos pequenos.
 
-Uma solução SFU poderá ser avaliada futuramente se o uso com grupos maiores justificar essa complexidade.
+O computador servidor será responsável pelo backend, banco de dados e gerenciamento das sessões.
 
-## 4. Funcionamento previsto
+## 3. Acesso: administrador e participantes
 
-- Cada instância terá um administrador, sem cadastro público de administradores.
-- O administrador poderá criar sessões.
-- Cada sessão terá um convite compartilhado, revogável e com validade opcional.
-- Cada uso do convite gera uma solicitação individual.
-- O administrador aprova ou rejeita cada solicitação.
-- Revogar o convite impede novas solicitações, mas não remove participantes já aprovados.
-- Estados dos participantes: `pendente`, `aprovado`, `rejeitado` e `removido`.
+O sistema **não terá cadastro de participantes**. Não haverá criação de conta, senha ou perfil permanente para quem entra em uma sessão.
 
-## 5. Estrutura do banco de dados
+### Administrador
+
+- Cada instância terá um administrador responsável pelo servidor.
+- A conta inicial será criada localmente por um comando de terminal.
+- O administrador utilizará usuário e senha para autenticar-se e gerenciar sessões.
+- Não haverá endpoint público para cadastrar administradores.
+
+### Participantes
+
+1. O administrador cria uma sessão.
+2. O sistema gera um token de convite aleatório, compartilhável e com validade opcional.
+3. O participante informa o token e um nome de identificação.
+4. O sistema registra uma solicitação individual.
+5. O administrador aprova ou rejeita a solicitação.
+6. Somente participantes aprovados poderão ingressar na comunicação da sessão.
+
+O token identifica o convite e permite solicitar entrada; ele não concede acesso automaticamente. Um mesmo convite pode ser utilizado por várias pessoas, gerando solicitações independentes. Revogar o convite impede novas solicitações, mas não remove participantes que já foram aprovados. A remoção de participantes aprovados será uma ação administrativa separada.
+
+Estados previstos: `pendente`, `aprovado`, `rejeitado` e `removido`.
+
+## 4. Banco de dados
 
 O MySQL 8.4 é executado pelo Docker Compose, com a porta 3307 do host mapeada para a porta 3306 do container. No ambiente local, o backend conecta-se por `127.0.0.1:3307`.
 
@@ -53,23 +53,16 @@ As tabelas estão definidas em `backend/database/schema.sql`:
 
 | Tabela | Responsabilidade |
 |---|---|
-| `administradores` | Usuário e hash da senha do administrador. |
+| `administradores` | Credenciais do administrador. |
 | `sessoes` | Sessões e administrador responsável. |
-| `convites` | Hash do código, validade e estado do convite. |
+| `convites` | Hash do token, validade e estado do convite. |
 | `participantes` | Solicitações individuais e seus estados. |
 
-Regras principais:
+Um administrador pode possuir várias sessões. Cada sessão possui no máximo um convite compartilhado, que pode originar várias solicitações. A chave estrangeira composta garante que o participante pertence à sessão associada ao convite.
 
-- Um administrador pode possuir várias sessões.
-- Cada sessão possui no máximo um convite compartilhado.
-- Um convite pode originar várias solicitações.
-- A chave estrangeira composta garante que o participante pertence à sessão associada ao convite.
-- A exclusão de uma sessão remove seu convite e as solicitações dependentes.
-- Administradores referenciados por sessões não podem ser excluídos diretamente.
+O token será armazenado como hash SHA-256 hexadecimal (`codigo_hash`), nunca em texto puro. A geração e validação do token ainda serão implementadas. A senha administrativa será armazenada como hash seguro no campo `senha_hash`.
 
-O código do convite será armazenado como hash SHA-256 hexadecimal (`codigo_hash`). A geração e validação ainda serão implementadas. O campo `senha_hash` armazenará somente o hash da senha, nunca a senha em texto puro.
-
-### Inicialização do banco
+### Inicialização
 
 Na raiz do repositório, configure o arquivo `.env` a partir de `.env.example`, inicie o MySQL e execute:
 
@@ -81,57 +74,73 @@ python init_db.py
 python test_db.py
 ```
 
-O script `init_db.py` lê `database/schema.sql` e cria as tabelas caso ainda não existam. A conexão com o MySQL foi testada localmente; a execução do script de inicialização do esquema ainda precisa ser confirmada no ambiente de desenvolvimento.
+A conexão com o MySQL foi testada localmente. A execução de `init_db.py` ainda precisa ser confirmada no ambiente de desenvolvimento.
 
-## 6. Implementações existentes
+## 5. Implementações existentes
 
 | Componente | Situação |
 |---|---|
 | Separação frontend/backend | Implementada |
 | Frontend com Vite | Implementado |
-| Demonstração de captura local com `getDisplayMedia()` | Implementada |
-| Backend Flask escutando em `0.0.0.0:5000` | Implementado |
+| Demonstração local com `getDisplayMedia()` | Implementada |
+| Flask escutando em `0.0.0.0:5000` | Implementado |
 | Rotas experimentais de monitores e captura JPEG | Implementadas |
 | Docker Compose com MySQL 8.4 | Configurado |
 | Conexão Flask/MySQL | Implementada e testada localmente |
-| Esquema inicial das tabelas | Implementado |
+| Esquema inicial do banco | Implementado |
 | Script de inicialização do esquema | Implementado; execução local pendente de confirmação |
+| Criação local do primeiro administrador | Implementada nesta etapa; teste local pendente |
+| Login/logout administrativo por sessão Flask | Implementados nesta etapa; teste local pendente |
+| Cadastro público de participantes | Não previsto |
+| Entrada de participantes por token | Planejada; implementação pendente |
+| Gerenciamento de sessões | Pendente |
+| Aprovação de participantes | Pendente |
+| Socket.IO e sinalização | Pendente |
+| Transmissão WebRTC | Pendente |
 
-### Limitações importantes do estado atual
+### Autenticação administrativa adicionada
 
-- A captura de tela do frontend é uma demonstração local: o vídeo selecionado é exibido no próprio navegador.
-- As rotas `/api/monitores` e `/api/tela` são um protótipo separado, que captura a tela do computador onde o backend está executando e retorna uma imagem JPEG.
-- Ainda não existe transmissão de tela entre participantes.
-- O backend não entrega o frontend como aplicação integrada; o Vite é executado separadamente em desenvolvimento.
-- O proxy do Vite encaminha `/api` para `http://localhost:5000`, configuração voltada ao desenvolvimento local.
-- O backend escutar em `0.0.0.0` permite conexões de rede às suas rotas, mas não torna a aplicação completa pronta para uso remoto.
-- `getDisplayMedia()` exige contexto seguro, normalmente HTTPS ou localhost. Acesso por HTTP usando o IP da rede não é suficiente para assumir que a captura funcionará em outros computadores.
+- `backend/create_admin.py`: cria o primeiro administrador pelo terminal, solicitando senha com `getpass`; não existe cadastro pela API.
+- `backend/services/authService.py`: consulta o administrador e verifica hash de senha com Werkzeug.
+- `backend/controllers/authCtrl.py`: disponibiliza login, logout e consulta de status.
+- `backend/agent/app.py`: configura a sessão Flask com cookie HTTP-only, SameSite Lax e duração de oito horas.
+- `SECRET_KEY` é obrigatória e deve ser configurada no `.env`. `COOKIE_SECURE` deve ser ativada quando a aplicação estiver sob HTTPS.
 
-## 7. Próximas etapas
+O decorador `administrador_necessario` foi disponibilizado para proteger as futuras rotas administrativas. As rotas de gerenciamento ainda não existem nesta etapa.
 
-1. Confirmar a criação das tabelas executando `python init_db.py` e verificar a estrutura no MySQL.
-2. Implementar a configuração inicial e autenticação do administrador.
-3. Implementar criação, listagem e encerramento de sessões.
-4. Implementar convites, solicitações e aprovação/rejeição/remoção de participantes.
-5. Integrar Socket.IO e sinalização WebRTC.
-6. Implementar transmissão de tela entre participantes e avaliar áudio.
-7. Integrar a entrega do frontend com o backend ou definir uma hospedagem acessível na rede.
-8. Preparar HTTPS, firewall, autorização e demais medidas de segurança.
-9. Containerizar o backend e validar a implantação em uma máquina servidora.
+### Limitações atuais
 
-## 8. Critérios para considerar esta branch funcionalmente concluída
+- A captura do frontend é apenas uma demonstração local.
+- As rotas JPEG do backend são um protótipo separado; não há transmissão entre participantes.
+- O frontend e o backend ainda são iniciados separadamente em desenvolvimento.
+- A aplicação integrada ainda não está pronta para acesso remoto completo.
+- `getDisplayMedia()` exige contexto seguro, normalmente HTTPS ou localhost.
 
-A branch estará pronta para ser considerada concluída quando:
+## 6. Próximas etapas
 
-- O servidor puder ser iniciado em uma única máquina por um procedimento documentado.
-- Outros computadores da rede puderem acessar a interface pelo IP do servidor, sem instalar o projeto.
-- O administrador puder autenticar-se e gerenciar sessões.
-- Convites e aprovação de participantes funcionarem conforme as regras definidas.
-- A tela puder ser transmitida em tempo real aos participantes autorizados.
-- O acesso remoto estiver protegido e testado, incluindo HTTPS e regras de rede.
-- A implantação e o comportamento forem validados em mais de um computador.
+1. Atualizar o ambiente local com `SECRET_KEY` e executar a criação do administrador.
+2. Testar login, consulta de status e logout.
+3. Implementar criação, listagem e encerramento de sessões, protegendo as rotas com `administrador_necessario`.
+4. Implementar geração, armazenamento, validação e revogação do token de convite.
+5. Implementar solicitação de entrada por token e nome, sem cadastro de participantes.
+6. Implementar aprovação, rejeição e remoção de participantes.
+7. Integrar Socket.IO e sinalização WebRTC.
+8. Implementar transmissão de tela entre participantes.
+9. Integrar frontend e backend para acesso pelo IP do servidor.
+10. Preparar HTTPS, firewall, proteção CSRF e implantação em Docker.
 
-## 9. Referências
+## 7. Critérios de conclusão
+
+- O servidor é iniciado em uma única máquina.
+- Outros computadores acessam a interface pelo IP do servidor, sem instalar o projeto.
+- O administrador autentica-se e gerencia sessões.
+- Participantes solicitam entrada apenas com token e nome, sem cadastro ou senha.
+- O administrador aprova individualmente as solicitações.
+- Somente participantes autorizados ingressam na transmissão.
+- A transmissão funciona em tempo real e o acesso está protegido.
+- O funcionamento é validado em mais de um computador.
+
+## 8. Referências
 
 - [README do projeto](../README.md)
 - [Repositório RemoteView](https://github.com/corlassoli-utfpr/RemoteView)
