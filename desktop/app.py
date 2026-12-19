@@ -81,10 +81,11 @@ class RemoteViewApp:
             cartao, text=texto_botao, style="Acao.TButton", command=comando
         ).pack(anchor="e")
 
-    def criar_cabecalho(self, titulo, descricao):
-        ttk.Button(
-            self.conteudo, text="Voltar", command=self.mostrar_inicio
-        ).pack(anchor="w", pady=(0, 22))
+    def criar_cabecalho(self, titulo, descricao, mostrar_voltar=True):
+        if mostrar_voltar:
+            ttk.Button(
+                self.conteudo, text="Voltar", command=self.mostrar_inicio
+            ).pack(anchor="w", pady=(0, 22))
         ttk.Label(
             self.conteudo, text=titulo, style="Titulo.TLabel"
         ).pack(anchor="w")
@@ -164,6 +165,7 @@ class RemoteViewApp:
             gerenciador_sala.criar(senha, monitor_id)
             self.servidor = ServidorSala()
             self.servidor.iniciar()
+            self.campo_senha.delete(0, tk.END)
         except (ValueError, RuntimeError) as erro:
             gerenciador_sala.encerrar()
             self.servidor = None
@@ -176,7 +178,8 @@ class RemoteViewApp:
         self.limpar_conteudo()
         self.criar_cabecalho(
             "Sala ativa",
-            "O compartilhamento está hospedado neste computador."
+            "O compartilhamento está hospedado neste computador.",
+            mostrar_voltar=False
         )
 
         formulario = self.criar_formulario()

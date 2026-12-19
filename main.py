@@ -1,6 +1,6 @@
 import argparse
 
-from agent import app as servidor
+from agent.app import app as servidor
 from desktop import iniciar_aplicacao
 
 

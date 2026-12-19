@@ -1,7 +1,7 @@
 from flask import Flask, jsonify, render_template, request
 
-from controllers.telaCtrl import tela_bp
 from agent.sala import gerenciador_sala
+from controllers.telaCtrl import tela_bp
 
 app = Flask(
     __name__,
