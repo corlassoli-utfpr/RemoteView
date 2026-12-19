@@ -47,8 +47,9 @@ Esta branch ainda está em desenvolvimento. Atualmente, já possui:
 - Módulo de conexão com MySQL e esquema inicial do banco.
 - Script para inicializar as tabelas.
 - Criação local do administrador e endpoints básicos de login, logout e consulta de autenticação.
+- Rotas administrativas para criar, listar, consultar e encerrar sessões.
 
-**Ainda não existe transmissão de tela entre participantes.** A demonstração do frontend mostra a captura no próprio navegador, enquanto as rotas JPEG do backend são um protótipo separado. O gerenciamento de sessões, geração e validação de tokens, solicitações de entrada, aprovação de participantes, Socket.IO e WebRTC ainda precisam ser implementados.
+**Ainda não existe transmissão de tela entre participantes.** A demonstração do frontend mostra a captura no próprio navegador, enquanto as rotas JPEG do backend são um protótipo separado. A geração e validação de tokens, solicitações de entrada, aprovação de participantes, Socket.IO e WebRTC ainda precisam ser implementados.
 
 Consulte [docs/status.md](docs/status.md) para acompanhar as decisões e o andamento.
 
@@ -130,19 +131,37 @@ npm run dev
 
 O Vite inicia em modo de desenvolvimento. O proxy atual encaminha chamadas `/api` para `http://localhost:5000`. O acesso integrado por um único endereço IP ainda será preparado.
 
-## Endpoints de autenticação administrativa
+## Endpoints administrativos
+
+As rotas abaixo utilizam a sessão Flask. Faça login antes de chamar as rotas de gerenciamento de sessões.
 
 | Método | Rota | Finalidade |
 |---|---|---|
 | POST | `/api/admin/login` | Autenticar o administrador. |
 | POST | `/api/admin/logout` | Encerrar a sessão administrativa. |
 | GET | `/api/admin/status` | Consultar o estado da autenticação. |
+| POST | `/api/sessoes` | Criar uma sessão. |
+| GET | `/api/sessoes` | Listar as sessões do administrador autenticado. |
+| GET | `/api/sessoes/<id>` | Consultar uma sessão própria. |
+| PATCH | `/api/sessoes/<id>/encerrar` | Encerrar uma sessão própria. |
 
-A autenticação utiliza sessão assinada pelo Flask e cookie HTTP-only. As rotas administrativas futuras deverão utilizar o decorador `administrador_necessario`.
+### Exemplos de requisição
+
+Criar uma sessão, enviando JSON:
+
+```json
+{
+  "nome": "Reunião de teste"
+}
+```
+
+As rotas de sessão exigem autenticação. O backend associa automaticamente a sessão ao administrador autenticado; não aceite nem envie `administrador_id` pelo corpo da requisição. Uma sessão de outro administrador não será exibida nem poderá ser consultada ou encerrada por quem não é seu proprietário.
+
+A autenticação utiliza sessão assinada pelo Flask e cookie HTTP-only. As rotas administrativas futuras também deverão utilizar o decorador `administrador_necessario`.
 
 ## Acesso pela rede e implantação
 
-O backend já escuta em `0.0.0.0:5000`, mas a aplicação completa ainda não está pronta para acesso remoto. Será necessário integrar a entrega do frontend, configurar as URLs da API e sinalização, implementar as funcionalidades de sessão e WebRTC, configurar firewall e utilizar HTTPS.
+O backend já escuta em `0.0.0.0:5000`, mas a aplicação completa ainda não está pronta para acesso remoto. Será necessário integrar a entrega do frontend, configurar as URLs da API e sinalização, implementar as funcionalidades de convite e WebRTC, configurar firewall e utilizar HTTPS.
 
 A captura de tela do navegador (`getDisplayMedia()`) exige contexto seguro, normalmente HTTPS ou localhost. Acesso remoto por HTTP usando o IP não deve ser considerado suficiente.
 
@@ -154,10 +173,12 @@ RemoteView/
 │   ├── agent/
 │   ├── controllers/
 │   │   ├── authCtrl.py
+│   │   ├── sessoesCtrl.py
 │   │   └── telaCtrl.py
 │   ├── database/
 │   ├── services/
-│   │   └── authService.py
+│   │   ├── authService.py
+│   │   └── sessaoService.py
 │   ├── create_admin.py
 │   ├── init_db.py
 │   └── main.py

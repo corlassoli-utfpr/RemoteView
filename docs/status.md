@@ -74,7 +74,7 @@ python init_db.py
 python test_db.py
 ```
 
-A conexão com o MySQL foi testada localmente. A execução de `init_db.py` ainda precisa ser confirmada no ambiente de desenvolvimento.
+A conexão com o MySQL foi testada localmente. A execução de `init_db.py` e os testes das rotas dependem de confirmação no ambiente de desenvolvimento.
 
 ## 5. Implementações existentes
 
@@ -88,17 +88,17 @@ A conexão com o MySQL foi testada localmente. A execução de `init_db.py` aind
 | Docker Compose com MySQL 8.4 | Configurado |
 | Conexão Flask/MySQL | Implementada e testada localmente |
 | Esquema inicial do banco | Implementado |
-| Script de inicialização do esquema | Implementado; execução local pendente de confirmação |
-| Criação local do primeiro administrador | Implementada nesta etapa; teste local pendente |
-| Login/logout administrativo por sessão Flask | Implementados nesta etapa; teste local pendente |
+| Script de inicialização do esquema | Implementado |
+| Criação local do primeiro administrador | Implementada |
+| Login/logout administrativo por sessão Flask | Implementados |
+| Criação, listagem, consulta e encerramento de sessões | Implementados nesta etapa; teste local pendente |
 | Cadastro público de participantes | Não previsto |
-| Entrada de participantes por token | Planejada; implementação pendente |
-| Gerenciamento de sessões | Pendente |
+| Entrada de participantes por token | Pendente |
 | Aprovação de participantes | Pendente |
 | Socket.IO e sinalização | Pendente |
 | Transmissão WebRTC | Pendente |
 
-### Autenticação administrativa adicionada
+### Autenticação administrativa
 
 - `backend/create_admin.py`: cria o primeiro administrador pelo terminal, solicitando senha com `getpass`; não existe cadastro pela API.
 - `backend/services/authService.py`: consulta o administrador e verifica hash de senha com Werkzeug.
@@ -106,7 +106,18 @@ A conexão com o MySQL foi testada localmente. A execução de `init_db.py` aind
 - `backend/agent/app.py`: configura a sessão Flask com cookie HTTP-only, SameSite Lax e duração de oito horas.
 - `SECRET_KEY` é obrigatória e deve ser configurada no `.env`. `COOKIE_SECURE` deve ser ativada quando a aplicação estiver sob HTTPS.
 
-O decorador `administrador_necessario` foi disponibilizado para proteger as futuras rotas administrativas. As rotas de gerenciamento ainda não existem nesta etapa.
+### Gerenciamento de sessões
+
+As rotas administrativas estão protegidas pelo decorador `administrador_necessario` e utilizam o identificador do administrador armazenado na sessão Flask. Todas as consultas e alterações filtram também pelo administrador responsável, impedindo acesso a sessões de outra conta.
+
+| Método | Rota | Comportamento |
+|---|---|---|
+| `POST` | `/api/sessoes` | Cria uma sessão com o campo `nome` no JSON. |
+| `GET` | `/api/sessoes` | Lista as sessões do administrador autenticado. |
+| `GET` | `/api/sessoes/<id>` | Consulta uma sessão pertencente ao administrador. |
+| `PATCH` | `/api/sessoes/<id>/encerrar` | Encerra uma sessão ativa. |
+
+O nome é obrigatório e deve conter de 1 a 100 caracteres. Sessões encerradas permanecem registradas no banco. Consultar ou encerrar uma sessão inexistente ou pertencente a outro administrador retorna `404`.
 
 ### Limitações atuais
 
@@ -115,19 +126,18 @@ O decorador `administrador_necessario` foi disponibilizado para proteger as futu
 - O frontend e o backend ainda são iniciados separadamente em desenvolvimento.
 - A aplicação integrada ainda não está pronta para acesso remoto completo.
 - `getDisplayMedia()` exige contexto seguro, normalmente HTTPS ou localhost.
+- As rotas de gerenciamento de sessões ainda precisam ser testadas no ambiente local.
 
 ## 6. Próximas etapas
 
-1. Atualizar o ambiente local com `SECRET_KEY` e executar a criação do administrador.
-2. Testar login, consulta de status e logout.
-3. Implementar criação, listagem e encerramento de sessões, protegendo as rotas com `administrador_necessario`.
-4. Implementar geração, armazenamento, validação e revogação do token de convite.
-5. Implementar solicitação de entrada por token e nome, sem cadastro de participantes.
-6. Implementar aprovação, rejeição e remoção de participantes.
-7. Integrar Socket.IO e sinalização WebRTC.
-8. Implementar transmissão de tela entre participantes.
-9. Integrar frontend e backend para acesso pelo IP do servidor.
-10. Preparar HTTPS, firewall, proteção CSRF e implantação em Docker.
+1. Testar as rotas de criação, listagem, consulta e encerramento de sessões.
+2. Implementar geração, armazenamento, validação e revogação do token de convite.
+3. Implementar solicitação de entrada por token e nome, sem cadastro de participantes.
+4. Implementar aprovação, rejeição e remoção de participantes.
+5. Integrar Socket.IO e sinalização WebRTC.
+6. Implementar transmissão de tela entre participantes.
+7. Integrar frontend e backend para acesso pelo IP do servidor.
+8. Preparar HTTPS, firewall, proteção CSRF e implantação em Docker.
 
 ## 7. Critérios de conclusão
 

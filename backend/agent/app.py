@@ -4,6 +4,7 @@ from datetime import timedelta
 from flask import Flask
 
 from controllers.authCtrl import auth_bp
+from controllers.sessoesCtrl import sessoes_bp
 from controllers.telaCtrl import tela_bp
 
 
@@ -25,4 +26,5 @@ app.config.update(
 
 # Registra as rotas da aplicação
 app.register_blueprint(auth_bp)
+app.register_blueprint(sessoes_bp)
 app.register_blueprint(tela_bp)
