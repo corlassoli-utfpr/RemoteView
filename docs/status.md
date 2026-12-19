@@ -1,23 +1,23 @@
 # Status do desenvolvimento
 
-## Objetivo atual
+## Objetivo
 
-Desenvolver o RemoteView como um aplicativo desktop distribuído: cada participante executa o aplicativo, enquanto o computador anfitrião cria e gerencia a sala e disponibiliza a tela compartilhada.
+Desenvolver o RemoteView como aplicativo desktop distribuído. Cada participante executará o aplicativo; um deles hospedará a sala e compartilhará a tela. O primeiro alvo é a rede local (LAN), sem servidor central, contas ou banco de dados.
 
-O primeiro alvo é a comunicação em rede local (LAN), sem servidor central, contas ou banco de dados.
-
-## Estado atual
-
-### Já existe
+## Já implementado
 
 - [x] Captura de monitores com MSS.
 - [x] Conversão da captura para JPEG com Pillow.
-- [x] Servidor Flask com endpoints para listar monitores e obter uma captura.
-- [x] Interface web simples para conectar ao servidor e atualizar a imagem periodicamente.
+- [x] Servidor Flask com rotas para listar monitores e obter uma captura.
+- [x] Protótipo web que consulta o servidor e atualiza a imagem.
+- [x] Janela desktop inicial com navegação entre criar e entrar em sala.
+- [x] Formulários visuais iniciais para senha e endereço IP.
+- [x] Inicialização do protótipo web separadamente por meio de --web.
 
-### Ainda não implementado
+## Ainda não implementado
 
-- [ ] Aplicação desktop integrada.
+- [ ] Inicialização do serviço anfitrião pela interface desktop.
+- [ ] Seleção de monitor pela interface desktop.
 - [ ] Criação e encerramento de salas.
 - [ ] Geração e validação de senha no anfitrião.
 - [ ] Entrada de participantes por IP e senha.
@@ -30,38 +30,30 @@ O primeiro alvo é a comunicação em rede local (LAN), sem servidor central, co
 
 | Tema | Direção inicial |
 |---|---|
-| Modelo de execução | Aplicativo instalado/executado em cada participante |
-| Hospedagem | Um dos participantes atua como anfitrião |
-| Conexão | Endereço IP do anfitrião |
-| Segurança da sala | Senha validada pelo anfitrião |
+| Plataforma inicial | Windows |
+| Interface | Tkinter |
+| Hospedagem | Um participante atua como anfitrião |
+| Conexão | IP do anfitrião |
+| Segurança | Senha validada pelo anfitrião |
 | Rede | LAN inicialmente |
 | Compartilhamento | Uma tela por sala |
 | Participantes | Um anfitrião e múltiplos visualizadores |
-| Contas e banco de dados | Não serão necessários na primeira versão |
-| Servidor central | Não será utilizado na primeira versão |
+| Contas, banco e servidor central | Fora da primeira versão |
 | Áudio e controle remoto | Fora do escopo inicial |
-
-## Decisões técnicas pendentes
-
-- Biblioteca ou framework para a interface desktop.
-- Tecnologia de transmissão de imagem.
-- Mecanismo de autenticação e manutenção das sessões da sala.
-- Estratégia de empacotamento e distribuição.
-
-Essas escolhas devem considerar simplicidade, latência, qualidade de imagem, consumo de CPU/rede e facilidade de instalação.
 
 ## Próximas etapas
 
-1. Definir a experiência da aplicação desktop e sua integração com o serviço local.
-2. Implementar o fluxo de criação e encerramento de sala.
+1. Integrar a interface desktop ao serviço local de captura.
+2. Implementar criação e encerramento de sala.
 3. Implementar entrada por IP e senha, com validação no anfitrião.
 4. Validar a transmissão entre dois computadores na mesma rede.
 5. Expandir para múltiplos visualizadores.
-6. Revisar segurança, estabilidade e distribuição.
+6. Revisar segurança, estabilidade e distribuição para Windows.
 
 ## Observações
 
-- A implementação existente é um protótipo web baseado em polling HTTP de imagens JPEG; não é uma transmissão contínua de vídeo.
-- A interface atual não implementa salas ou autenticação.
-- A branch `refactor/frontend-vite` é um experimento arquitetural separado e não faz parte deste desenvolvimento.
-- Os itens acima descrevem o estado conhecido do repositório; funcionalidades não marcadas como concluídas ainda precisam ser implementadas e testadas.
+- A interface desktop atual é apenas a estrutura inicial de navegação e formulários; os botões de ação estão desabilitados.
+- A implementação web utiliza polling HTTP de imagens JPEG; não é uma transmissão contínua de vídeo.
+- O protótipo web não implementa salas ou autenticação.
+- A branch refactor/frontend-vite é um experimento separado.
+- As funcionalidades ainda não implementadas não devem ser consideradas concluídas ou testadas.

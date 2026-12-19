@@ -1,10 +1,23 @@
-from agent import app
+import argparse
+
+from agent import app as servidor
+from desktop import iniciar_aplicacao
+
+
+def main():
+    parser = argparse.ArgumentParser(description="RemoteView")
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="Inicia o protótipo web em vez da interface desktop."
+    )
+    args = parser.parse_args()
+
+    if args.web:
+        servidor.run(host="0.0.0.0", port=5000, threaded=True)
+    else:
+        iniciar_aplicacao()
 
 
 if __name__ == "__main__":
-    # Inicia o servidor para permitir conexões pela rede
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        threaded=True
-    )
+    main()
