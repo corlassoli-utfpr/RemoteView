@@ -1,14 +1,20 @@
+import socket
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
+
+from agent.app import gerenciador_sala
+from agent.servidor import ServidorSala
+from models import captura
 
 
 class RemoteViewApp:
     def __init__(self, janela):
         self.janela = janela
         self.janela.title("RemoteView")
-        self.janela.geometry("560x440")
+        self.janela.geometry("560x460")
         self.janela.minsize(480, 400)
         self.janela.configure(bg="#f4f6f8")
+        self.servidor = None
 
         estilo = ttk.Style()
         estilo.theme_use("clam")
@@ -25,6 +31,7 @@ class RemoteViewApp:
 
         self.conteudo = tk.Frame(janela, bg="#f4f6f8")
         self.conteudo.pack(fill="both", expand=True, padx=32, pady=28)
+        self.janela.protocol("WM_DELETE_WINDOW", self.fechar_aplicacao)
         self.mostrar_inicio()
 
     def limpar_conteudo(self):
@@ -55,7 +62,7 @@ class RemoteViewApp:
         )
         ttk.Label(
             self.conteudo,
-            text="Versão em desenvolvimento. Conexões em rede ainda não disponíveis.",
+            text="A conexão de visualizadores será habilitada na próxima etapa.",
             style="Descricao.TLabel",
             wraplength=480
         ).pack(anchor="w", pady=(20, 0))
@@ -90,22 +97,114 @@ class RemoteViewApp:
         self.limpar_conteudo()
         self.criar_cabecalho(
             "Criar sala",
-            "Configure a sala que será hospedada neste computador."
+            "Defina uma senha e escolha qual monitor será compartilhado."
         )
+
         formulario = self.criar_formulario()
         ttk.Label(
-            formulario, text="Senha da sala", style="Campo.TLabel"
+            formulario, text="Senha da sala (mínimo de 6 caracteres)",
+            style="Campo.TLabel"
         ).pack(anchor="w")
-        ttk.Entry(formulario, show="*").pack(fill="x", pady=(6, 16))
+        self.campo_senha = ttk.Entry(formulario, show="*")
+        self.campo_senha.pack(fill="x", pady=(6, 16))
+
+        ttk.Label(
+            formulario, text="Monitor", style="Campo.TLabel"
+        ).pack(anchor="w")
+        try:
+            self.monitores = captura.listar_monitores()
+        except Exception as erro:
+            messagebox.showerror(
+                "Erro ao listar monitores",
+                f"Não foi possível identificar os monitores: {erro}"
+            )
+            self.monitores = []
+
+        self.opcoes_monitores = {
+            f"Monitor {monitor['id']} — {monitor['largura']}x{monitor['altura']}":
+                monitor["id"]
+            for monitor in self.monitores
+        }
+        self.monitor_var = tk.StringVar()
+        self.seletor_monitor = ttk.Combobox(
+            formulario,
+            textvariable=self.monitor_var,
+            values=list(self.opcoes_monitores),
+            state="readonly"
+        )
+        self.seletor_monitor.pack(fill="x", pady=(6, 16))
+
+        if self.opcoes_monitores:
+            self.seletor_monitor.current(0)
+
+        ttk.Button(
+            formulario, text="Criar sala", style="Acao.TButton",
+            command=self.criar_sala
+        ).pack(anchor="e", pady=(8, 0))
+
+    def criar_sala(self):
+        senha = self.campo_senha.get()
+        monitor_id = self.opcoes_monitores.get(self.monitor_var.get())
+
+        if len(senha) < 6:
+            messagebox.showwarning(
+                "Senha inválida",
+                "A senha deve ter pelo menos 6 caracteres."
+            )
+            return
+
+        if monitor_id is None:
+            messagebox.showwarning(
+                "Monitor não selecionado",
+                "Selecione um monitor para compartilhar."
+            )
+            return
+
+        try:
+            gerenciador_sala.criar(senha, monitor_id)
+            self.servidor = ServidorSala()
+            self.servidor.iniciar()
+        except (ValueError, RuntimeError) as erro:
+            gerenciador_sala.encerrar()
+            self.servidor = None
+            messagebox.showerror("Não foi possível criar a sala", str(erro))
+            return
+
+        self.mostrar_sala_ativa(monitor_id)
+
+    def mostrar_sala_ativa(self, monitor_id):
+        self.limpar_conteudo()
+        self.criar_cabecalho(
+            "Sala ativa",
+            "O compartilhamento está hospedado neste computador."
+        )
+
+        formulario = self.criar_formulario()
+        endereco = obter_ip_local()
+
+        ttk.Label(
+            formulario, text="Endereço para conexão",
+            style="Campo.TLabel"
+        ).pack(anchor="w")
+        ttk.Label(
+            formulario, text=f"{endereco}:5000",
+            style="Secao.TLabel"
+        ).pack(anchor="w", pady=(4, 16))
+
+        ttk.Label(
+            formulario, text=f"Monitor compartilhado: {monitor_id}",
+            style="Campo.TLabel"
+        ).pack(anchor="w", pady=(0, 12))
         ttk.Label(
             formulario,
-            text="A seleção do monitor e a inicialização da sala serão adicionadas na próxima etapa.",
+            text="Mantenha este aplicativo aberto para que a sala continue disponível.",
             style="Descricao.TLabel", wraplength=420
         ).pack(anchor="w")
+
         ttk.Button(
-            formulario, text="Criar sala (em desenvolvimento)",
-            style="Acao.TButton", state="disabled"
-        ).pack(anchor="e", pady=(18, 0))
+            formulario, text="Encerrar sala", style="Acao.TButton",
+            command=self.encerrar_sala
+        ).pack(anchor="e", pady=(22, 0))
 
     def mostrar_entrar_sala(self):
         self.limpar_conteudo()
@@ -124,7 +223,7 @@ class RemoteViewApp:
         ttk.Entry(formulario, show="*").pack(fill="x", pady=(6, 16))
         ttk.Label(
             formulario,
-            text="A conexão e a validação da senha serão implementadas na próxima etapa.",
+            text="A conexão de visualizadores será implementada na próxima etapa.",
             style="Descricao.TLabel", wraplength=420
         ).pack(anchor="w")
         ttk.Button(
@@ -139,6 +238,29 @@ class RemoteViewApp:
         )
         formulario.pack(fill="x")
         return formulario
+
+    def encerrar_sala(self):
+        gerenciador_sala.encerrar()
+        if self.servidor:
+            self.servidor.encerrar()
+            self.servidor = None
+        self.mostrar_inicio()
+
+    def fechar_aplicacao(self):
+        self.encerrar_sala()
+        self.janela.destroy()
+
+
+def obter_ip_local():
+    """Identifica o endereço IPv4 usado pela rede local."""
+    conexao = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        conexao.connect(("192.0.2.1", 1))
+        return conexao.getsockname()[0]
+    except OSError:
+        return "IP indisponível"
+    finally:
+        conexao.close()
 
 
 def iniciar_aplicacao():
