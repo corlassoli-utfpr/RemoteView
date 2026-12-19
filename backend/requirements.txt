@@ -2,3 +2,4 @@ Flask
 mss
 Pillow
 mysql-connector-python
+python-dotenv

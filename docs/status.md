@@ -1,6 +1,6 @@
 # RemoteView — Relatório de evolução do projeto
 
-**Data:** 04/12/2026  
+**Data:** 19/12/2026  
 **Repositório:** [corlassoli-utfpr/RemoteView](https://github.com/corlassoli-utfpr/RemoteView)  
 **Branch:** `refactor/frontend-vite`
 
@@ -71,47 +71,34 @@ Até o momento, o trabalho concentrou-se principalmente na organização da estr
 
 O projeto foi reorganizado, separando os arquivos da interface dos arquivos responsáveis pelo servidor.
 
-Estrutura atual:
+Estrutura relevante atual:
 
 ```text
 RemoteView/
 ├── backend/
 │   ├── agent/
-│   │   ├── __init__.py
-│   │   └── app.py
 │   ├── controllers/
-│   │   └── telaCtrl.py
+│   ├── database/
+│   │   ├── __init__.py
+│   │   └── db.py
 │   ├── models/
-│   │   └── captura.py
 │   ├── main.py
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── test_db.py
 ├── frontend/
-│   ├── src/
-│   │   ├── main.js
-│   │   └── style.css
-│   ├── index.html
-│   ├── package.json
-│   ├── package-lock.json
-│   └── vite.config.js
 ├── docker-compose.yml
 ├── .dockerignore
 ├── .env.example
 └── .gitignore
 ```
 
-A separação permite desenvolver e testar cada parte independentemente.
-
 ### 4.2. Reorganização do frontend
 
 O frontend foi migrado para uma estrutura baseada em Vite e JavaScript.
 
-Também foram removidos arquivos e recursos desnecessários que vinham do template inicial do Vite.
-
 Atualmente, a interface possui uma funcionalidade experimental de captura da própria tela utilizando `navigator.mediaDevices.getDisplayMedia()`.
 
-Essa funcionalidade permite selecionar uma tela ou janela e visualizar sua captura no próprio navegador.
-
-Ainda não existe transmissão dessa captura para outros participantes.
+Essa funcionalidade permite selecionar uma tela ou janela e visualizar sua captura no próprio navegador. Ainda não existe transmissão dessa captura para outros participantes.
 
 ### 4.3. Preparação do Docker e MySQL
 
@@ -123,70 +110,42 @@ A configuração utiliza:
 - Imagem: `mysql:8.4`.
 - Banco inicial: `remoteview`.
 - Usuário específico para a aplicação.
-- Volume persistente: `remoteview_mysql_data`.
+- Volume persistente para os dados.
 
-Inicialmente, houve um conflito porque a porta 3306 já estava sendo utilizada pelo MySQL instalado no Windows.
-
-A configuração foi ajustada para utilizar a porta externa 3307, mantendo a porta interna 3306.
-
-Mapeamento atual:
+A porta externa 3307 é utilizada para evitar conflito com uma instalação local do MySQL na porta 3306:
 
 ```yaml
 ports:
   - "3307:3306"
 ```
 
-O container foi iniciado com sucesso utilizando:
+### 4.4. Integração inicial com MySQL
 
-```powershell
-docker compose up -d
-```
+Foi adicionado o módulo `backend/database/db.py`, responsável por centralizar a criação de conexões com o banco usando `mysql-connector-python`.
 
-E sua execução foi confirmada com:
+As configurações são lidas de variáveis de ambiente. Durante o desenvolvimento local, o módulo carrega o arquivo `.env` localizado na raiz do repositório por meio de `python-dotenv`.
 
-```powershell
-docker compose ps
-```
+Também foi adicionado o script `backend/test_db.py`, que executa uma consulta simples para verificar a conexão e exibir o nome do banco e a versão do servidor.
 
-O container apresentou status `Up`.
+O arquivo `.env.example` agora documenta `DB_HOST` e `DB_PORT`, além das credenciais já utilizadas pelo Docker Compose.
 
-### 4.4. Configuração das dependências
+**Importante:** a implementação foi adicionada ao repositório, mas sua execução depende da instalação das novas dependências e da validação no ambiente local. Portanto, a conexão ainda deve ser considerada pendente de teste.
 
-O arquivo `backend/requirements.txt` foi atualizado para incluir o driver de conexão com MySQL.
+### 4.5. Dependências
 
-Dependências atuais:
+O arquivo `backend/requirements.txt` contém:
 
 ```text
 Flask
 mss
 Pillow
 mysql-connector-python
+python-dotenv
 ```
 
-O driver `mysql-connector-python` permitirá que o backend Python estabeleça conexões com o banco de dados.
-
-### 4.5. Configuração de variáveis de ambiente
-
-Foi criado o arquivo `.env.example` para documentar as variáveis necessárias para executar o ambiente.
-
-As variáveis definidas são:
-
-```env
-DB_ROOT_PASSWORD=sua_senha_root
-DB_NAME=remoteview
-DB_USER=seu_usuario
-DB_PASSWORD=sua_senha
-```
-
-O arquivo `.env` deverá ser criado localmente com as credenciais reais.
-
-Ele está protegido pelo `.gitignore`, evitando que senhas sejam publicadas no GitHub.
-
-Também foram adicionados arquivos `.gitignore` e `.dockerignore` para evitar o versionamento ou envio desnecessário de arquivos temporários, ambientes virtuais e configurações locais.
+O driver MySQL estabelece a conexão com o servidor. A biblioteca `python-dotenv` carrega as configurações locais do arquivo `.env`.
 
 ## 5. Estado atual do desenvolvimento
-
-É importante diferenciar o que já foi implementado daquilo que ainda está planejado.
 
 | Componente | Situação |
 |---|---|
@@ -195,9 +154,10 @@ Também foram adicionados arquivos `.gitignore` e `.dockerignore` para evitar o 
 | Frontend com Vite | Implementado |
 | Captura local de tela | Protótipo funcional |
 | Docker Compose | Configurado |
-| Container MySQL | Iniciado e verificado |
+| Container MySQL | Configurado; execução deve ser conferida localmente |
 | Driver MySQL | Adicionado às dependências |
-| Conexão Flask/MySQL | Pendente |
+| Módulo de conexão Flask/MySQL | Implementado; teste local pendente |
+| Script de teste da conexão | Implementado; execução pendente |
 | Criação das tabelas | Pendente |
 | Autenticação de administradores | Pendente |
 | Gerenciamento de sessões | Pendente |
@@ -209,66 +169,74 @@ Também foram adicionados arquivos `.gitignore` e `.dockerignore` para evitar o 
 
 A captura de tela existente ainda utiliza uma implementação anterior baseada em `mss` e Pillow no backend. Ela deverá ser substituída pela arquitetura de transmissão WebRTC quando essa etapa começar.
 
-## 6. Próximas etapas planejadas
+## 6. Como validar a conexão com o banco
 
-Quando o desenvolvimento for retomado, a sequência sugerida é:
+Com o arquivo `.env` configurado na raiz do repositório, execute os comandos a partir dessa pasta:
 
-**Etapa 1 — Integração com o banco de dados**
-- Criar o módulo `backend/database/db.py`.
-- Configurar a conexão entre Flask e MySQL.
-- Testar a conexão.
+```powershell
+# Instala as dependências do backend
+pip install -r backend/requirements.txt
+
+# Inicia o MySQL
+docker compose up -d
+
+# Entra na pasta do backend
+cd backend
+
+# Executa o teste de conexão
+python test_db.py
+```
+
+A conexão local utiliza `127.0.0.1:3307`, correspondente ao mapeamento de portas do Docker Compose. Se o backend for executado futuramente dentro de um container na mesma rede do Compose, o endereço deverá ser alterado para o nome do serviço (`db`) e a porta interna `3306`.
+
+## 7. Próximas etapas planejadas
+
+**Etapa 1 — Validar a integração com o banco de dados**
+- Instalar as dependências atualizadas.
+- Confirmar que o container MySQL está em execução.
+- Executar `backend/test_db.py`.
+- Corrigir eventuais problemas de conexão.
+
+**Etapa 2 — Estrutura do banco**
+- Definir os campos e relacionamentos das tabelas.
 - Criar as tabelas iniciais.
+- Testar operações básicas de consulta e inserção.
 
-**Etapa 2 — Autenticação**
-- Implementar cadastro inicial do administrador.
+**Etapa 3 — Autenticação**
+- Implementar a configuração inicial do administrador.
 - Implementar login e logout.
 - Proteger as operações administrativas.
 
-**Etapa 3 — Gerenciamento de sessões**
+**Etapa 4 — Gerenciamento de sessões**
 - Criar sessões.
 - Listar sessões.
 - Encerrar sessões.
 - Associar sessões ao administrador.
 
-**Etapa 4 — Convites e participantes**
+**Etapa 5 — Convites e participantes**
 - Gerar convites.
 - Validar códigos e validade.
 - Registrar solicitações de entrada.
 - Implementar aprovação, rejeição e remoção de participantes.
 
-**Etapa 5 — Comunicação em tempo real**
+**Etapa 6 — Comunicação em tempo real**
 - Integrar Socket.IO.
 - Implementar sinalização WebRTC.
 - Estabelecer conexões entre participantes.
 - Transmitir telas e, posteriormente, áudio.
 
-**Etapa 6 — Integração e implantação**
+**Etapa 7 — Integração e implantação**
 - Integrar completamente frontend e backend.
 - Preparar o Docker para executar também o Flask.
 - Configurar a hospedagem do frontend.
 - Realizar testes de funcionamento e segurança.
 
-## 7. Organização do trabalho em grupo
+## 8. Organização do trabalho em grupo
 
-Como o projeto está sendo desenvolvido em grupo, a próxima etapa deve considerar a participação dos demais integrantes.
+Como o projeto está sendo desenvolvido em grupo, a evolução deve considerar a participação dos demais integrantes. A estrutura atual permite que o grupo discuta e valide as decisões de arquitetura antes de avançar para funcionalidades que dependam de definições compartilhadas.
 
-A estrutura atual permite que o grupo discuta e valide as decisões de arquitetura antes de avançar para funcionalidades que dependam de definições compartilhadas.
+## 9. Considerações finais
 
-Alguns pontos que podem ser discutidos:
+O desenvolvimento do RemoteView avançou na organização estrutural, na preparação do ambiente MySQL e na implementação inicial do módulo de conexão entre Python e o banco de dados.
 
-- Divisão de responsabilidades entre frontend, backend e infraestrutura.
-- Modelo definitivo de sessões e participantes.
-- Funcionamento dos convites e aprovação de acesso.
-- Estratégia de transmissão WebRTC.
-- Necessidades de compartilhamento de áudio.
-- Escopo da primeira versão funcional.
-
-## 8. Considerações finais
-
-Até o momento, o desenvolvimento do RemoteView concentrou-se na preparação estrutural do projeto, na organização do frontend e backend e na configuração do ambiente de banco de dados.
-
-O ambiente MySQL já está sendo executado por meio do Docker, e as dependências necessárias para sua integração com Python foram adicionadas.
-
-Entretanto, as funcionalidades centrais da aplicação, como autenticação, gerenciamento de sessões, convites e transmissão entre participantes, ainda não foram implementadas.
-
-A próxima fase deverá priorizar a integração do backend com o banco de dados e a implementação gradual das funcionalidades, considerando também as definições e a divisão de tarefas entre os integrantes do grupo.
+A próxima atividade é validar essa conexão no ambiente local. Após essa confirmação, será possível avançar para a definição e criação das tabelas e, posteriormente, para a implementação das funcionalidades centrais da aplicação.
