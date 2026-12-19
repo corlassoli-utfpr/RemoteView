@@ -1,28 +1,70 @@
-# RemoteView — Implementação Original
+# RemoteView
 
 ## 1. Sobre o projeto
 
-O RemoteView é um projeto de compartilhamento remoto de tela desenvolvido com Python e Flask.
+O RemoteView é um aplicativo desktop de compartilhamento de tela desenvolvido em Python.
 
-Na implementação original, o objetivo é permitir que um computador disponibilize a captura de seus monitores para visualização por outros dispositivos conectados à mesma rede.
+A proposta é permitir que diferentes participantes executem o mesmo aplicativo em seus computadores. Um participante cria uma sala e compartilha a tela; os demais entram informando o endereço IP do anfitrião e a senha definida para a sala.
 
-O sistema utiliza requisições HTTP para obter imagens da tela, que são atualizadas periodicamente no navegador.
+O desenvolvimento será iniciado com foco em redes locais (LAN), sem depender de um servidor central, cadastro de usuários ou banco de dados.
 
-> Esta documentação descreve a implementação original do projeto, disponível na branch `master`. A arquitetura em desenvolvimento na branch `refactor/frontend-vite` possui uma proposta diferente.
+> O projeto está em desenvolvimento. A implementação presente nesta branch ainda é um protótipo baseado em Flask que disponibiliza a captura de tela por HTTP. A experiência desktop, o gerenciamento de salas e a autenticação ainda serão implementados.
 
-## 2. Tecnologias utilizadas
+## 2. Objetivo e funcionamento esperado
 
-- **Python:** linguagem utilizada no backend.
-- **Flask:** criação do servidor web e das rotas HTTP.
-- **MSS:** captura dos monitores disponíveis no computador.
-- **Pillow:** conversão das capturas para imagens JPEG.
-- **HTML:** estrutura da interface.
-- **CSS:** estilização da interface.
-- **JavaScript:** comunicação com o servidor e atualização das imagens.
+O fluxo planejado para a primeira versão é:
 
-As dependências Python estão listadas em `requirements.txt`.
+1. O anfitrião abre o RemoteView e escolhe a opção de criar uma sala.
+2. O aplicativo gera ou solicita uma senha para proteger a sala.
+3. O anfitrião seleciona o monitor que deseja compartilhar.
+4. O aplicativo informa o endereço IP e a porta para conexão.
+5. Os participantes abrem o RemoteView em seus computadores e informam o IP do anfitrião e a senha.
+6. Após a validação da senha, os participantes visualizam a tela compartilhada.
+7. O anfitrião pode encerrar a sala, finalizando o compartilhamento.
 
-## 3. Organização do projeto
+Na primeira etapa, o escopo será limitado a uma tela compartilhada por sala, com suporte a múltiplos participantes como visualizadores.
+
+## 3. Escopo inicial
+
+### Incluído na primeira versão
+
+- Aplicativo executado localmente em cada computador participante.
+- Criação e encerramento de salas pelo anfitrião.
+- Proteção das salas por senha, validada no lado do anfitrião.
+- Entrada por endereço IP e senha.
+- Seleção do monitor compartilhado.
+- Um anfitrião transmitindo para múltiplos visualizadores.
+- Comunicação inicialmente restrita à rede local.
+
+### Fora do escopo inicial
+
+- Cadastro e gerenciamento de contas.
+- Banco de dados.
+- Servidor central para intermediar as conexões.
+- Compartilhamento de áudio.
+- Controle remoto de teclado e mouse.
+- Acesso pela internet entre redes diferentes.
+- Sistema de convites, histórico ou persistência de salas.
+
+Esses itens poderão ser reconsiderados em etapas futuras, conforme a necessidade e os resultados dos testes.
+
+## 4. Tecnologias e arquitetura
+
+A implementação atual utiliza:
+
+- **Python:** linguagem principal.
+- **Flask:** servidor HTTP local e rotas da aplicação.
+- **MSS:** captura dos monitores.
+- **Pillow:** conversão das capturas para JPEG.
+- **HTML, CSS e JavaScript:** interface do protótipo atual.
+
+A arquitetura final ainda será definida. A intenção é aproveitar o código de captura já existente e evoluir o projeto para uma aplicação desktop, mantendo o serviço de comunicação no computador que hospeda a sala.
+
+A escolha da biblioteca de interface desktop e da tecnologia de transmissão será feita após avaliar simplicidade de implementação, qualidade da imagem, latência e consumo de recursos na rede local.
+
+A senha deverá ser verificada pelo serviço do anfitrião. Esconder elementos na interface do participante não será considerado um mecanismo de autenticação.
+
+## 5. Estrutura atual do projeto
 
 ```text
 RemoteView/
@@ -44,243 +86,92 @@ RemoteView/
 └── requirements.txt
 ```
 
-### Responsabilidade dos diretórios
+Essa estrutura representa o protótipo existente e poderá ser reorganizada durante a implementação da aplicação desktop.
 
-- `agent/`: configuração e inicialização da aplicação Flask.
-- `controllers/`: definição das rotas e tratamento das requisições.
-- `models/`: implementação da captura e conversão das imagens.
-- `views/`: interface HTML e arquivos estáticos.
-- `main.py`: ponto de entrada do servidor.
-- `requirements.txt`: dependências necessárias.
+## 6. Protótipo atual
 
-## 4. Funcionamento do sistema
-
-O funcionamento pode ser dividido em quatro etapas:
-
-### 4.1. Inicialização do servidor
-
-O arquivo `main.py` importa a aplicação Flask e inicia o servidor na porta 5000:
-
-```python
-from agent import app
-
-if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        threaded=True
-    )
-```
-
-O endereço `0.0.0.0` permite que o servidor aceite conexões provenientes de outros dispositivos acessíveis pela rede, e não apenas conexões locais.
-
-### 4.2. Listagem dos monitores
-
-O Controller disponibiliza a rota:
-
-```http
-GET /api/monitores
-```
-
-Ela solicita ao Model a lista de monitores disponíveis.
-
-No arquivo `models/captura.py`, a função `listar_monitores()` utiliza a biblioteca MSS:
-
-```python
-def listar_monitores():
-    with mss.mss() as captura:
-        monitores = captura.monitors[1:]
-
-    lista = []
-
-    for indice, monitor in enumerate(monitores, start=1):
-        lista.append({
-            "id": indice,
-            "largura": monitor["width"],
-            "altura": monitor["height"]
-        })
-
-    return lista
-```
-
-A resposta contém informações sobre os monitores, incluindo identificador, largura e altura.
-
-### 4.3. Captura e conversão da tela
-
-A rota responsável por disponibilizar a imagem é:
-
-```http
-GET /api/tela/<monitor_id>
-```
-
-Também existe uma rota padrão que utiliza o monitor de identificador 1:
-
-```http
-GET /api/tela
-```
-
-O Controller chama a função `capturar_tela()` do Model.
-
-Essa função utiliza MSS para obter a captura e Pillow para convertê-la em JPEG:
-
-```python
-imagem_pil = Image.frombytes(
-    "RGB",
-    imagem.size,
-    imagem.rgb
-)
-
-buffer = BytesIO()
-imagem_pil.save(buffer, format="JPEG", quality=70)
-
-return buffer.getvalue()
-```
-
-A imagem é retornada como bytes, permitindo que o Controller envie o conteúdo diretamente na resposta HTTP.
-
-### 4.4. Atualização da imagem no navegador
-
-O arquivo `views/static/js/script.js` controla a interface e a comunicação com o servidor.
-
-O usuário informa o endereço IP do computador que deseja visualizar. O JavaScript utiliza esse endereço para consultar a API:
-
-```javascript
-servidor = `http://${ip}:5000`;
-
-const resposta = await fetch(
-    `${servidor}/api/monitores`
-);
-```
-
-Após receber a lista de monitores, a interface permite selecionar qual deles será exibido.
-
-A atualização da imagem acontece por meio da alteração do atributo `src` do elemento HTML `<img>`:
-
-```javascript
-imagem.src = `${endereco}?t=${Date.now()}`;
-```
-
-O parâmetro baseado no horário atual evita que o navegador reutilize uma imagem armazenada em cache.
-
-Quando uma imagem é carregada corretamente, o JavaScript agenda uma nova atualização após 500 milissegundos:
-
-```javascript
-imagem.onload = function() {
-    if (!endereco) {
-        return;
-    }
-
-    status.textContent =
-        "Conectado — recebendo compartilhamento.";
-
-    agendarAtualizacao(500);
-};
-```
-
-Caso ocorra uma falha, uma nova tentativa é agendada após 1,5 segundo.
-
-Portanto, a transmissão original funciona por meio de requisições HTTP periódicas, e não por um fluxo contínuo de vídeo.
-
-## 5. Execução do projeto
-
-### 5.1. Pré-requisitos
-
-- Python instalado.
-- Git instalado (caso o projeto seja obtido pelo GitHub).
-- Computador com monitor disponível para captura.
-
-### 5.2. Clonar o repositório
-
-```powershell
-git clone https://github.com/corlassoli-utfpr/RemoteView.git
-
-cd RemoteView
-```
-
-Para utilizar especificamente a implementação original:
-
-```powershell
-git switch master
-```
-
-### 5.3. Criar o ambiente virtual
-
-```powershell
-python -m venv venv
-```
-
-Ativar o ambiente:
-
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-### 5.4. Instalar as dependências
-
-```powershell
-pip install -r requirements.txt
-```
-
-### 5.5. Iniciar o servidor
+Atualmente, o projeto possui um servidor Flask que pode ser iniciado com:
 
 ```powershell
 python main.py
 ```
 
-O servidor será iniciado na porta 5000.
+O servidor escuta na porta 5000 e disponibiliza:
 
-## 6. Acesso pela rede
+- `GET /api/monitores`: lista os monitores disponíveis.
+- `GET /api/tela`: retorna a captura do monitor padrão.
+- `GET /api/tela/<monitor_id>`: retorna a captura do monitor informado.
 
-Para permitir que outro dispositivo visualize a tela:
+A captura é realizada com MSS e convertida para JPEG com Pillow. A interface web atual consulta o servidor periodicamente para atualizar a imagem exibida.
 
-1. Inicie o servidor no computador cuja tela será compartilhada.
-2. Identifique o endereço IP desse computador utilizando:
+Esse mecanismo é apenas a base técnica existente; ele ainda não implementa o fluxo de salas com senha nem a experiência desktop planejada.
+
+## 7. Execução do protótipo
+
+### Pré-requisitos
+
+- Python instalado.
+- Git instalado, caso o repositório seja obtido pelo GitHub.
+- Windows ou outro sistema compatível com as dependências utilizadas.
+
+### Clonar o repositório
 
 ```powershell
-ipconfig
+git clone https://github.com/corlassoli-utfpr/RemoteView.git
+cd RemoteView
+git switch master
 ```
 
-3. Verifique se os dispositivos conseguem se comunicar pela rede.
-4. Caso o Firewall do Windows bloqueie a conexão, permita o tráfego de entrada na porta TCP 5000 para a rede confiável utilizada.
-5. Abra a interface do projeto no navegador e informe o IP do computador que está compartilhando a tela.
-6. Clique em **Conectar** e selecione o monitor desejado.
+### Criar e ativar o ambiente virtual
 
-A interface permite encerrar a conexão pelo botão **Desconectar**.
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
 
-## 7. Limitações da implementação original
+### Instalar as dependências
 
-A versão original atende ao objetivo inicial de captura e visualização remota, mas possui algumas limitações:
+```powershell
+pip install -r requirements.txt
+```
 
-- A atualização da tela depende de requisições HTTP periódicas.
-- As imagens são transmitidas individualmente em formato JPEG.
-- Não existe transmissão de áudio.
-- Não há autenticação ou controle de acesso dos participantes.
-- Não existe gerenciamento de sessões ou convites.
-- A comunicação utiliza HTTP sem criptografia.
-- O desempenho depende da frequência de atualização, da resolução das imagens e das condições da rede.
+### Iniciar
 
-Por essas características, a implementação é mais adequada para testes e utilização em redes confiáveis do que para disponibilização pública na internet.
+```powershell
+python main.py
+```
 
-**Importante:** não exponha essa versão diretamente à internet sem implementar mecanismos adequados de autenticação, autorização e proteção da comunicação.
+A interface do protótipo pode ser acessada pelo navegador em `http://localhost:5000`. Para testes em rede local, o acesso pode ser feito pelo IP do computador que iniciou o servidor, desde que a rede e o firewall permitam a conexão.
 
-## 8. Evolução do projeto
+## 8. Segurança
 
-A implementação original serviu como ponto de partida para o desenvolvimento do RemoteView.
+A implementação atual não possui autenticação, autorização de participantes ou criptografia de transporte. Portanto, ela deve ser utilizada apenas em ambiente de teste e não deve ser exposta diretamente à internet.
 
-Posteriormente, foi iniciada uma refatoração para separar o frontend do backend e preparar uma arquitetura mais adequada ao compartilhamento em tempo real.
+Na evolução para salas protegidas:
 
-A nova proposta está sendo desenvolvida na branch:
+- A senha será validada no anfitrião.
+- O acesso aos endpoints de compartilhamento dependerá de uma sessão autorizada.
+- As credenciais não deverão ser armazenadas em texto puro.
+- O encerramento da sala deverá invalidar as conexões e sessões associadas.
 
-[`refactor/frontend-vite`](https://github.com/corlassoli-utfpr/RemoteView/tree/refactor/frontend-vite)
+As medidas específicas serão implementadas e documentadas junto com o gerenciamento de salas.
 
-Nessa etapa, estão sendo planejados:
+## 9. Planejamento de desenvolvimento
 
-- Frontend independente utilizando Vite.
-- Backend separado da interface.
-- Banco de dados MySQL.
-- Execução do servidor por Docker.
-- Gerenciamento de sessões e participantes.
-- Controle de acesso por convites e aprovação.
-- Transmissão de tela e áudio utilizando WebRTC.
+O desenvolvimento será dividido em etapas para validar cada parte antes de avançar:
 
-A branch `master` permanece como referência da implementação original, enquanto a branch de refatoração concentra o desenvolvimento da nova arquitetura.
+1. **Aplicação desktop:** definir a interface e iniciar o aplicativo sem exigir que o usuário abra manualmente o navegador.
+2. **Gerenciamento de salas:** criar e encerrar salas no computador anfitrião.
+3. **Proteção por senha:** permitir entrada de participantes e validar a senha no anfitrião.
+4. **Transmissão em rede local:** conectar dois computadores e validar a captura e visualização.
+5. **Múltiplos participantes:** permitir que mais de um visualizador acompanhe a mesma transmissão.
+6. **Estabilização:** tratar desconexões, erros, encerramento de sala e empacotamento para distribuição.
+
+A tecnologia de transmissão será escolhida e validada durante as etapas iniciais, antes de ser adotada como solução definitiva.
+
+## 10. Organização das branches
+
+- `master`: desenvolvimento do aplicativo desktop distribuído descrito neste documento.
+- `refactor/frontend-vite`: experimento separado de arquitetura com frontend Vite, backend Flask e infraestrutura de servidor.
+
+As duas abordagens possuem objetivos diferentes. A evolução do aplicativo desktop será concentrada na branch `master`.
